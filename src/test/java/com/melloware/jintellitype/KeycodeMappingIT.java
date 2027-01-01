@@ -40,6 +40,13 @@ public class KeycodeMappingIT {
         assertKeycode("A", 0x41);
     }
 
+    @Test
+    public void functionKeysUseWindowsCodes() {
+        for (int i = 1; i <= 24; i++) {
+            assertKeycode("F" + i, 0x70 + i - 1); // VK_F1 to VK_F24
+        }
+    }
+
     private static void assertKeycode(String key, int expected) {
         assertEquals("keycode for '" + key + "'", Integer.valueOf(expected), JIntellitype.keycodeOf(key));
     }
