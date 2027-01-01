@@ -33,6 +33,7 @@ public:
 	void MakeSureThreadIsUp( JNIEnv *env );
 
 	JNIEnv *m_env;
+	HANDLE m_handle;
 	static DWORD WINAPI ThreadProc( LPVOID lpParameter );
 
 	operator DWORD ();

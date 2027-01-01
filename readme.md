@@ -140,8 +140,19 @@ jintellitype.registerHotKey(5, "CTRL+ALT+,");
 jintellitype.registerHotKey(6, "CTRL+ALT+PLUS");
 ```
 
+**Handling failures** *(1.5.7 and later)*. Windows refuses a hotkey if the combination is already taken. Registration then throws a `JIntellitypeException`, so your application can tell the user or try another combination:
+
+```java
+try {
+    jintellitype.registerHotKey(7, "CTRL+ALT+K");
+} catch (JIntellitypeException ex) {
+    System.err.println(ex.getMessage());
+    // Could not register hotkey 7: the combination is already registered (Windows error 1409)
+}
+```
+
 > [!WARNING]
-> Registration failures are not reported. If another application or Windows itself already owns a combination, or a key name isn't recognized, `registerHotKey` returns normally but your hotkey won't work as expected. Many `Win` combinations are reserved by Windows, so test the ones you choose.
+> Versions up to 1.5.6 ignore these failures silently. In every version, an unrecognized key name in a string is ignored rather than reported, so check your spelling.
 
 ### Handling media keys
 
@@ -190,7 +201,7 @@ Call `cleanUp()` once, when your application exits. It stops the native thread a
 
 ## Troubleshooting
 
-**My hotkey does nothing.** Another application or Windows may already own the combination. Try a different one, and check the spelling of the key name.
+**My hotkey does nothing.** Another application or Windows may already own the combination. Since 1.5.7 this throws a `JIntellitypeException`; earlier versions fail silently. Try a different combination, and check the spelling of the key name.
 
 **Media keys aren't detected.** Keyboard software such as Microsoft IntelliType (`itype.exe`) can intercept these keys before JIntellitype sees them. Try closing it.
 
@@ -210,7 +221,7 @@ mvn clean verify
 
 The JAR is written to `target/`. Run the build on Windows to include the DLL loading test, which is skipped on other platforms.
 
-Maven packages the prebuilt DLLs in [`src/main/resources`](src/main/resources/com/melloware/jintellitype/windows) and does not compile the native code. You only need a C++ toolchain if you change the sources in [`src/main/cpp`](src/main/cpp). In that case, rebuild both the x86 and x64 DLLs and replace the prebuilt copies.
+Maven packages the prebuilt DLLs in [`src/main/resources`](src/main/resources/com/melloware/jintellitype/windows) and does not compile the native code. If you change the sources in [`src/main/cpp`](src/main/cpp), rebuild both DLLs with [`build.sh`](src/main/cpp/build.sh), which uses MinGW-w64 and can run in Docker. The command is at the top of the script.
 
 ## Releasing
 

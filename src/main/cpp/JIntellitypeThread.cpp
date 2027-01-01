@@ -30,6 +30,7 @@ JIntellitypeThread g_JIntellitypeThread;
 JIntellitypeThread::JIntellitypeThread()
 {
 	m_env = NULL;
+	m_handle = NULL;
 	m_thread = 0;
 	m_vm = NULL;
 	m_handlerCount = 0;
@@ -44,7 +45,9 @@ void JIntellitypeThread::MakeSureThreadIsUp( JNIEnv *env )
 		env->GetJavaVM( &m_vm );
 
 		// Start "native" thread
-		CreateThread
+		if( m_handle )
+			CloseHandle( m_handle );
+		m_handle = CreateThread
 		(
 			NULL,
 			0,

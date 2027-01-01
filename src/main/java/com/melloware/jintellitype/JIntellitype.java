@@ -251,6 +251,8 @@ public final class JIntellitype implements JIntellitypeConstants {
     * @param keycode the Windows virtual-key code to respond to. This matches
     *           the character for 'A'-'Z' (uppercase) and '0'-'9' only. For
     *           punctuation use {@link #registerHotKey(int, String)}.
+    * @throws JIntellitypeException if Windows refuses the hotkey, for example
+    *            because the combination is already registered
     */
    public void registerHotKey(int identifier, int modifier, int keycode) {
       try {
@@ -261,6 +263,8 @@ public final class JIntellitype implements JIntellitypeConstants {
          regHotKey(identifier, modifiers, keycode);
       } catch (UnsatisfiedLinkError ex) {
          throw new JIntellitypeException(ERROR_MESSAGE, ex);
+      } catch (JIntellitypeException ex) {
+         throw ex;
       } catch (RuntimeException ex) {
          throw new JIntellitypeException(ex);
       }
@@ -272,17 +276,23 @@ public final class JIntellitype implements JIntellitypeConstants {
     * java.awt.InputEvent.
     * <p>
     * @param identifier a unique identifier for this key combination
-    * @param modifier InputEvent.SHIFT_MASK, InputEvent.ALT_MASK,
-    *           InputEvent.CTRL_MASK, or 0 if no modifier needed
+    * @param modifier InputEvent.SHIFT_DOWN_MASK, InputEvent.ALT_DOWN_MASK,
+    *           InputEvent.CTRL_DOWN_MASK, InputEvent.META_DOWN_MASK, or 0 if
+    *           no modifier needed. The legacy InputEvent.*_MASK constants are
+    *           also accepted.
     * @param keycode the Windows virtual-key code to respond to. This matches
     *           the character for 'A'-'Z' (uppercase) and '0'-'9' only. For
     *           punctuation use {@link #registerHotKey(int, String)}.
+    * @throws JIntellitypeException if Windows refuses the hotkey, for example
+    *            because the combination is already registered
     */
    public void registerSwingHotKey(int identifier, int modifier, int keycode) {
       try {
-         regHotKey(identifier, swingToIntelliType(modifier), keycode);
+         regHotKey(identifier, swingHotKeyModifiers(modifier), keycode);
       } catch (UnsatisfiedLinkError ex) {
          throw new JIntellitypeException(ERROR_MESSAGE, ex);
+      } catch (JIntellitypeException ex) {
+         throw ex;
       } catch (RuntimeException ex) {
          throw new JIntellitypeException(ex);
       }
@@ -296,6 +306,8 @@ public final class JIntellitype implements JIntellitypeConstants {
     * @param identifier a unique identifier for this key combination
     * @param modifierAndKeyCode String with modifiers separated by + and keycode
     *           (e.g. CTRL+SHIFT+A or CTRL+ALT+-). Use PLUS for the + key.
+    * @throws JIntellitypeException if Windows refuses the hotkey, for example
+    *            because the combination is already registered
     * @see #registerHotKey(int, int, int)
     * @see #registerSwingHotKey(int, int, int)
     */
@@ -428,6 +440,35 @@ public final class JIntellitype implements JIntellitypeConstants {
          mask |= JIntellitypeConstants.MOD_WIN;
       }
 
+      return mask;
+   }
+
+   /**
+    * Converts Swing modifiers, either the extended InputEvent.*_DOWN_MASK or
+    * the legacy InputEvent.*_MASK constants, to JIntellitype modifiers.
+    * <p>
+    * The legacy values overlap with the JIntellitype MOD_* constants (e.g.
+    * SHIFT_MASK and MOD_ALT are both 1), so this must only be used where the
+    * modifiers are known to come from Swing.
+    * <p>
+    * @param swingModifiers the Swing modifiers to convert
+    * @return the JIntellitype modifiers
+    */
+   @SuppressWarnings("deprecation")
+   static int swingHotKeyModifiers(int swingModifiers) {
+      int mask = swingToIntelliType(swingModifiers);
+      if ((swingModifiers & InputEvent.SHIFT_MASK) != 0) {
+         mask |= JIntellitypeConstants.MOD_SHIFT;
+      }
+      if ((swingModifiers & InputEvent.ALT_MASK) != 0) {
+         mask |= JIntellitypeConstants.MOD_ALT;
+      }
+      if ((swingModifiers & InputEvent.CTRL_MASK) != 0) {
+         mask |= JIntellitypeConstants.MOD_CONTROL;
+      }
+      if ((swingModifiers & InputEvent.META_MASK) != 0) {
+         mask |= JIntellitypeConstants.MOD_WIN;
+      }
       return mask;
    }
 

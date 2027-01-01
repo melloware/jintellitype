@@ -83,7 +83,17 @@ JNIEXPORT void JNICALL Java_com_melloware_jintellitype_JIntellitype_regHotKey
   
   	if( l_handler )
 	{
-		l_handler->regHotKey(identifier, modifier, keycode);
+		DWORD error = l_handler->regHotKey(identifier, modifier, keycode);
+		if( error != ERROR_SUCCESS )
+		{
+			char message[128];
+			wsprintfA(message, "Could not register hotkey %d: %s (Windows error %lu)", (int) identifier,
+				error == ERROR_HOTKEY_ALREADY_REGISTERED ? "the combination is already registered" : "Windows refused it",
+				error);
+			jclass JIntellitypeException = env->FindClass("com/melloware/jintellitype/JIntellitypeException");
+			if( JIntellitypeException )
+				env->ThrowNew(JIntellitypeException, message);
+		}
 	}
 	else
 	{
