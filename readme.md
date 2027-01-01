@@ -49,14 +49,14 @@ It has no runtime dependencies. On Java 25 and later it calls Windows directly t
 <dependency>
     <groupId>com.melloware</groupId>
     <artifactId>jintellitype</artifactId>
-    <version>1.6.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
 **Gradle**
 
 ```groovy
-implementation 'com.melloware:jintellitype:1.6.0'
+implementation 'com.melloware:jintellitype:2.0.0'
 ```
 
 See [Maven Central](https://central.sonatype.com/artifact/com.melloware/jintellitype) for the latest version.
