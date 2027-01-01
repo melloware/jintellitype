@@ -1,165 +1,240 @@
 <div align="center">
-    <a href="https://github.com/melloware/jintellitype" alt="JIntellitype">
-        <img src="https://github.com/melloware/jintellitype/blob/master/src/test/resources/jintellitype.png?raw=true" />
-    </a>
- 
+
+<a href="https://github.com/melloware/jintellitype"><img src="src/test/resources/jintellitype.png" alt="JIntellitype logo" /></a>
+
 # JIntellitype
+
+**Global hotkeys and media keys for Java applications on Windows**
+
+[![Maven Central](https://img.shields.io/maven-central/v/com.melloware/jintellitype.svg?style=for-the-badge)](https://central.sonatype.com/artifact/com.melloware/jintellitype)
+[![Javadoc](https://javadoc.io/badge/com.melloware/jintellitype.svg?style=for-the-badge)](https://javadoc.io/doc/com.melloware/jintellitype)
+[![License](https://img.shields.io/badge/license-Apache%202.0-yellow.svg?style=for-the-badge)](license.txt)
+
 </div>
 
-[![Maven](https://img.shields.io/maven-central/v/com.melloware/jintellitype.svg?style=for-the-badge)](https://repo1.maven.org/maven2/com/melloware/jintellitype/)
-[![Javadocs](http://javadoc.io/badge/com.melloware/jintellitype.svg?style=for-the-badge)](https://javadoc.io/doc/com.melloware/jintellitype)
-[![License](http://img.shields.io/:license-apache-blue.svg?style=for-the-badge&color=yellow)](http://www.apache.org/licenses/LICENSE-2.0.html)
+JIntellitype lets a Java application respond to the keyboard even when it doesn't have focus. It is a small JNI bridge to the Windows API that does two things:
 
-JIntellitype is a Java JNI library that provides an interface to Microsoft Intellitype keyboard commands and global hotkey registration in Windows applications. The library enables Java applications to respond to special media keys (Play, Pause, Stop, etc.) and register global hotkey combinations.
+- **Global hotkeys**: register system-wide combinations such as `Ctrl+Alt+J` and get a callback when they are pressed.
+- **Media and application keys**: get notified of Play/Pause, Next Track, Volume, Browser Back and the other special keys found on many keyboards (Microsoft calls these *Intellitype* commands).
 
-> [!IMPORTANT]
-> This library is Windows-only as it uses Windows-specific API calls.
-
-**If you like this project, please consider supporting me ❤️**
-
-[![GitHub Sponsor](https://img.shields.io/badge/GitHub-FFDD00?style=for-the-badge&logo=github&logoColor=black)](https://github.com/sponsors/melloware)
-[![PayPal](https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.me/mellowareinc)
+It has no runtime dependencies, and the native DLLs ship inside the JAR.
 
 ## Table of Contents
 
-- [Features](#features)
+- [Requirements](#requirements)
 - [Installation](#installation)
+- [Quick Start](#quick-start)
 - [Usage](#usage)
-- [Examples](#examples)
+  - [Registering hotkeys](#registering-hotkeys)
+  - [Handling media keys](#handling-media-keys)
+  - [Detecting a running instance](#detecting-a-running-instance)
+  - [Cleaning up](#cleaning-up)
+- [Troubleshooting](#troubleshooting)
 - [Building from Source](#building-from-source)
+- [Releasing](#releasing)
 - [Contributing](#contributing)
+- [Support](#support)
 - [License](#license)
 
-## Features
+## Requirements
 
-- Register global hotkey combinations that work system-wide in Windows
-- Receive notifications for special media keys (Play, Pause, Stop, Next, Previous)
-- Support for modifier keys (CTRL, ALT, SHIFT, WIN) in hotkey combinations
-- Automatic DLL management (32/64 bit)
-- Simple and intuitive API
-- Thread-safe implementation
-- Comprehensive error handling
+- Windows, with a 32-bit (x86) or 64-bit (x64) JVM
+- Java 8 or higher, including the `java.desktop` module (AWT/Swing)
 
 ## Installation
 
-### Maven
+**Maven**
 
 ```xml
 <dependency>
     <groupId>com.melloware</groupId>
     <artifactId>jintellitype</artifactId>
-    <version>[VERSION]</version>
+    <version>1.5.6</version>
 </dependency>
 ```
 
-### Gradle
+**Gradle**
 
 ```groovy
-implementation 'com.melloware:jintellitype:[VERSION]'
+implementation 'com.melloware:jintellitype:1.5.6'
 ```
 
-The native DLLs are automatically extracted and loaded at runtime. No manual installation steps are required.
+See [Maven Central](https://central.sonatype.com/artifact/com.melloware/jintellitype) for the latest version.
+
+There is nothing else to install. On first use, the DLL matching your JVM is extracted to `%USERPROFILE%\AppData\Local\jintellitype\<version>` and loaded from there. If `AppData\Local` doesn't exist, the Java temp directory is used instead.
+
+## Quick Start
+
+```java
+import com.melloware.jintellitype.JIntellitype;
+
+public class QuickStart {
+
+    private static final int HELLO_HOTKEY = 1;
+
+    public static void main(String[] args) {
+        if (!JIntellitype.isJIntellitypeSupported()) {
+            System.err.println("JIntellitype requires Windows");
+            return;
+        }
+
+        JIntellitype jintellitype = JIntellitype.getInstance();
+
+        // Release native resources when the application exits
+        Runtime.getRuntime().addShutdownHook(new Thread(jintellitype::cleanUp));
+
+        jintellitype.addHotKeyListener(identifier -> {
+            if (identifier == HELLO_HOTKEY) {
+                System.out.println("Ctrl+Alt+J pressed");
+            }
+        });
+        jintellitype.addIntellitypeListener(command ->
+                System.out.println("Media key pressed: " + command));
+
+        jintellitype.registerHotKey(HELLO_HOTKEY, "CTRL+ALT+J");
+        System.out.println("Press Ctrl+Alt+J in any window, or Ctrl+C here to quit");
+    }
+}
+```
+
+For a complete Swing application, see [`JIntellitypeDemo`](src/main/java/com/melloware/jintellitype/JIntellitypeDemo.java).
 
 ## Usage
 
-### Basic Setup
+### Registering hotkeys
+
+Give each hotkey an identifier that is unique within your application. Every `HotkeyListener` receives the identifier of the hotkey that was pressed. There are three ways to register one:
 
 ```java
-// Initialize JIntellitype
-JIntellitype.getInstance().addHotKeyListener(identifier -> {
-    System.out.println("Hotkey pressed: " + identifier);
-});
+// 1. As a string (case-insensitive, no spaces)
+jintellitype.registerHotKey(1, "CTRL+SHIFT+F11");
 
-JIntellitype.getInstance().addIntellitypeListener(command -> {
-    System.out.println("Intellitype command: " + command);
-});
+// 2. With JIntellitype modifiers and a Windows virtual-key code
+jintellitype.registerHotKey(2, JIntellitype.MOD_ALT + JIntellitype.MOD_SHIFT, 'B');
 
-// Register hotkeys
-JIntellitype.getInstance().registerHotKey(1, JIntellitype.MOD_WIN, 'A');  // Windows + A
-JIntellitype.getInstance().registerHotKey(2, JIntellitype.MOD_ALT + JIntellitype.MOD_SHIFT, 'B');  // Alt + Shift + B
+// 3. With Swing modifiers (java.awt.event.InputEvent)
+jintellitype.registerSwingHotKey(3, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, 'C');
 
-// Clean up on exit
-Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-    JIntellitype.getInstance().cleanUp();
-}));
+// Remove a hotkey by its identifier
+jintellitype.unregisterHotKey(1);
 ```
 
-### Supported Modifier Keys
+| Key     | In a string         | Constant      | Swing modifier    |
+|---------|---------------------|---------------|-------------------|
+| Alt     | `ALT`               | `MOD_ALT`     | `ALT_DOWN_MASK`   |
+| Control | `CTRL` or `CONTROL` | `MOD_CONTROL` | `CTRL_DOWN_MASK`  |
+| Shift   | `SHIFT`             | `MOD_SHIFT`   | `SHIFT_DOWN_MASK` |
+| Windows | `WIN`               | `MOD_WIN`     | `META_DOWN_MASK`  |
 
-- `JIntellitype.MOD_ALT` - Alt key
-- `JIntellitype.MOD_CONTROL` - Control key
-- `JIntellitype.MOD_SHIFT` - Shift key
-- `JIntellitype.MOD_WIN` - Windows key
+To use a key without modifiers, pass `0` as the modifier, or just the key name as the string (`"F11"`).
 
-### Punctuation Keys
+**Key names.** Strings accept letters, digits, `F1`-`F24`, and names such as `ENTER`, `SPACE`, `ESCAPE`, `PAGE_UP`, `LEFT`, `INSERT`, `DELETE`, `PRINTSCREEN` and `NUMPAD0`-`NUMPAD9`.
 
-The `int` keycode is a Windows virtual-key code, which only matches the character for `'A'`-`'Z'` (uppercase) and `'0'`-`'9'`. For punctuation, use the `String` version:
+**Key codes.** The `int` key code is a [Windows virtual-key code](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes), which matches the Java character only for `'A'`-`'Z'` (uppercase) and `'0'`-`'9'`. For other keys, the string form is easier.
+
+**Punctuation** *(1.5.7 and later)*. Punctuation can be written literally in strings, using the US keyboard layout. Because `+` is the separator, that key must be spelled out:
 
 ```java
-JIntellitype.getInstance().registerHotKey(3, "CTRL+ALT+-");
-JIntellitype.getInstance().registerHotKey(4, "CTRL+ALT+,");
-JIntellitype.getInstance().registerHotKey(5, "CTRL+ALT+PLUS");  // the + key must be spelled out
+jintellitype.registerHotKey(4, "CTRL+ALT+-");
+jintellitype.registerHotKey(5, "CTRL+ALT+,");
+jintellitype.registerHotKey(6, "CTRL+ALT+PLUS");
 ```
 
-### Supported Media Commands
+> [!WARNING]
+> Registration failures are not reported. If another application or Windows itself already owns a combination, or a key name isn't recognized, `registerHotKey` returns normally but your hotkey won't work as expected. Many `Win` combinations are reserved by Windows, so test the ones you choose.
 
-- `APPCOMMAND_MEDIA_PLAY_PAUSE` - Play/Pause
-- `APPCOMMAND_MEDIA_STOP` - Stop
-- `APPCOMMAND_MEDIA_NEXTTRACK` - Next Track
-- `APPCOMMAND_MEDIA_PREVIOUSTRACK` - Previous Track
-- `APPCOMMAND_VOLUME_MUTE` - Mute
-- `APPCOMMAND_VOLUME_UP` - Volume Up
-- `APPCOMMAND_VOLUME_DOWN` - Volume Down
+### Handling media keys
 
-## Examples
+An `IntellitypeListener` receives a command code to compare with the `APPCOMMAND_*` constants. No registration is needed:
 
-See the [JIntellitypeDemo](https://github.com/melloware/jintellitype/blob/master/src/main/java/com/melloware/jintellitype/JIntellitypeDemo.java) class for a complete working example.
+```java
+jintellitype.addIntellitypeListener(command -> {
+    switch (command) {
+        case JIntellitype.APPCOMMAND_MEDIA_PLAY_PAUSE:
+            player.togglePlayback();
+            break;
+        case JIntellitype.APPCOMMAND_MEDIA_NEXTTRACK:
+            player.next();
+            break;
+        default:
+            break;
+    }
+});
+```
+
+| Group       | Constants (prefixed with `APPCOMMAND_`)                                                |
+|-------------|----------------------------------------------------------------------------------------|
+| Media       | `MEDIA_PLAY_PAUSE`, `MEDIA_STOP`, `MEDIA_NEXTTRACK`, `MEDIA_PREVIOUSTRACK`             |
+| Volume      | `VOLUME_UP`, `VOLUME_DOWN`, `VOLUME_MUTE`                                              |
+| Browser     | `BROWSER_BACKWARD`, `BROWSER_FORWARD`, `BROWSER_REFRESH`, `BROWSER_HOME`, and others   |
+| Application | `LAUNCH_MAIL`, `LAUNCH_MEDIA_SELECT`, `LAUNCH_APP1`, `LAUNCH_APP2`                     |
+
+[`JIntellitypeConstants`](src/main/java/com/melloware/jintellitype/JIntellitypeConstants.java) has the full list, including microphone, editing and mail commands.
+
+> [!NOTE]
+> Both kinds of listener are called on the Swing event dispatch thread. You can update Swing components directly, but move slow work to another thread. JavaFX applications should use `Platform.runLater`.
+
+### Detecting a running instance
+
+To keep users from starting your application twice, check for an open AWT or Swing frame with your window's exact title. Do this before showing your own window:
+
+```java
+if (JIntellitype.checkInstanceAlreadyRunning("My Application")) {
+    System.exit(1);
+}
+```
+
+### Cleaning up
+
+Call `cleanUp()` once, when your application exits. It stops the native thread and releases its hotkeys. Until then, that thread keeps the JVM alive, so an application without a window must call `cleanUp()` or `System.exit()` to end. Don't register more hotkeys after cleaning up.
+
+## Troubleshooting
+
+**My hotkey does nothing.** Another application or Windows may already own the combination. Try a different one, and check the spelling of the key name.
+
+**Media keys aren't detected.** Keyboard software such as Microsoft IntelliType (`itype.exe`) can intercept these keys before JIntellitype sees them. Try closing it.
+
+**Java warns about restricted native access.** Java 24 and later print this warning when a library loads native code. Start your application with `--enable-native-access=ALL-UNNAMED` to allow it.
+
+**`JIntellitypeException`: could not load the DLL.** Check that the user can write to the extraction directory described in [Installation](#installation), and that the JVM is x86 or x64. Native ARM64 JVMs are not supported.
 
 ## Building from Source
 
-### Prerequisites
+You need JDK 8 or higher and [Apache Maven](https://maven.apache.org/).
 
-- Java JDK 8 or higher
-- Apache Maven
-- Visual Studio C++ (for native code compilation)
-
-### Build Steps
-
-1. Clone the repository
 ```bash
 git clone https://github.com/melloware/jintellitype.git
+cd jintellitype
+mvn clean verify
 ```
 
-2. Build with Maven
-```bash
-mvn clean package
-```
+The JAR is written to `target/`. Run the build on Windows to include the DLL loading test, which is skipped on other platforms.
+
+Maven packages the prebuilt DLLs in [`src/main/resources`](src/main/resources/com/melloware/jintellitype/windows) and does not compile the native code. You only need a C++ toolchain if you change the sources in [`src/main/cpp`](src/main/cpp). In that case, rebuild both the x86 and x64 DLLs and replace the prebuilt copies.
 
 ## Releasing
 
-1. Go to the `Actions` tab in GitHub
-2. Select the "Release" workflow
-3. Click "Run workflow"
-4. You will be prompted for:
-   - Branch (default to `master`)
-   - Version to release (e.g. 8.0.2)
-   - Next development version (e.g. 8.0.3-SNAPSHOT)
-5. The workflow will automatically:
-   - Set the release version in all pom.xml files
-   - Create and push a release tag
-   - Build and deploy artifacts to Maven Central
-   - Update version to the next development version
-     
+*For maintainers.* Releases run from GitHub Actions:
+
+1. Open the **Actions** tab, select the **Release** workflow and click **Run workflow**.
+2. Choose the `master` branch, then enter the version to release (e.g. `1.5.7`) and the next development version (e.g. `1.5.8-SNAPSHOT`).
+
+The workflow sets the version, pushes a tag, publishes to Maven Central, creates the GitHub release and commits the next development version.
+
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request. For major changes, please open an issue first to discuss what you would like to change.
-
-## License
-
-This project is licensed under the Apache License 2.0 - see the [LICENSE](http://www.apache.org/licenses/LICENSE-2.0.html) file for details.
-
+Contributions are welcome. Please [open an issue](https://github.com/melloware/jintellitype/issues) to discuss major changes before you start, and run `mvn clean verify` before submitting a pull request.
 
 ## Support
 
-- Visit [Melloware](https://www.melloware.com/) for additional information and support
-- Report issues on [GitHub Issues](https://github.com/melloware/jintellitype/issues)
+- Report bugs and request features in [GitHub Issues](https://github.com/melloware/jintellitype/issues).
+- Visit [Melloware](https://www.melloware.com/) for more information.
+
+If JIntellitype is useful to you, please consider supporting its development ❤️
+
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-FFDD00?style=for-the-badge&logo=github&logoColor=black)](https://github.com/sponsors/melloware)
+[![PayPal](https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.me/mellowareinc)
+
+## License
+
+JIntellitype is licensed under the [Apache License 2.0](license.txt).
