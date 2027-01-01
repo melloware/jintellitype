@@ -12,12 +12,12 @@
 
 </div>
 
-JIntellitype lets a Java application respond to the keyboard even when it doesn't have focus. It is a small JNI bridge to the Windows API that does two things:
+JIntellitype lets a Java application respond to the keyboard even when it doesn't have focus. It is a small bridge to the Windows API that does two things:
 
 - **Global hotkeys**: register system-wide combinations such as `Ctrl+Alt+J` and get a callback when they are pressed.
 - **Media and application keys**: get notified of Play/Pause, Next Track, Volume, Browser Back and the other special keys found on many keyboards (Microsoft calls these *Intellitype* commands).
 
-It has no runtime dependencies, and the native DLLs ship inside the JAR.
+It has no runtime dependencies. On Java 25 and later it calls Windows directly through the [Foreign Function & Memory API](https://openjdk.org/jeps/454), without a DLL. Earlier versions use JNI, with the native DLLs shipped inside the JAR.
 
 ## Table of Contents
 
@@ -61,7 +61,7 @@ implementation 'com.melloware:jintellitype:1.6.0'
 
 See [Maven Central](https://central.sonatype.com/artifact/com.melloware/jintellitype) for the latest version.
 
-There is nothing else to install. On first use, the DLL matching your JVM is extracted to `%USERPROFILE%\AppData\Local\jintellitype\<version>` and loaded from there. If `AppData\Local` doesn't exist, the Java temp directory is used instead.
+There is nothing else to install, and the same JAR works on every Java version. On Java 25 and later, no DLL is extracted or loaded. On earlier versions, the DLL matching your JVM is extracted on first use to `%USERPROFILE%\AppData\Local\jintellitype\<version>` and loaded from there. If `AppData\Local` doesn't exist, the Java temp directory is used instead.
 
 ## Quick Start
 
@@ -205,13 +205,13 @@ Call `cleanUp()` once, when your application exits. It stops the native thread a
 
 **Media keys aren't detected.** Keyboard software such as Microsoft IntelliType (`itype.exe`) can intercept these keys before JIntellitype sees them. Try closing it.
 
-**Java warns about restricted native access.** Java 24 and later print this warning when a library loads native code. Start your application with `--enable-native-access=ALL-UNNAMED` to allow it.
+**Java warns about restricted native access.** Java 24 and later print this warning when a library loads or calls native code, so it also appears without the DLL. Start your application with `--enable-native-access=ALL-UNNAMED` to allow it.
 
-**`JIntellitypeException`: could not load the DLL.** Check that the user can write to the extraction directory described in [Installation](#installation), and that the JVM is x86 or x64. Native ARM64 JVMs are not supported.
+**`JIntellitypeException`: could not load the DLL.** This only applies before Java 25. Check that the user can write to the extraction directory described in [Installation](#installation), and that the JVM is x86 or x64. Native ARM64 JVMs are not supported by the DLLs.
 
 ## Building from Source
 
-You need JDK 8 or higher and [Apache Maven](https://maven.apache.org/).
+You need JDK 25 or higher and [Apache Maven](https://maven.apache.org/).
 
 ```bash
 git clone https://github.com/melloware/jintellitype.git
@@ -219,7 +219,7 @@ cd jintellitype
 mvn clean verify
 ```
 
-The JAR is written to `target/`. Run the build on Windows to include the DLL loading test, which is skipped on other platforms.
+The JAR is written to `target/`. It is a multi-release JAR: the main classes still target Java 8, and [`src/main/java25`](src/main/java25) holds the `NativeBridge` that replaces the JNI one on Java 25 and later. Run the build on Windows to include the native tests, which run against both versions and are skipped on other platforms.
 
 Maven packages the prebuilt DLLs in [`src/main/resources`](src/main/resources/com/melloware/jintellitype/windows) and does not compile the native code. If you change the sources in [`src/main/cpp`](src/main/cpp), rebuild both DLLs with [`build.sh`](src/main/cpp/build.sh), which uses MinGW-w64 and can run in Docker. The command is at the top of the script.
 

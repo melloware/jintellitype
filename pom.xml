@@ -136,6 +136,8 @@
 		<project.reporting.outputEncoding>${default.encoding}</project.reporting.outputEncoding>
 		<maven.compiler.plugin.encoding>${default.encoding}</maven.compiler.plugin.encoding>
 		<maven.compiler.release>8</maven.compiler.release>
+		<!-- the FFM bridge in src/main/java25, packaged as a multi-release JAR -->
+		<ffm.release>25</ffm.release>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -171,6 +173,40 @@
 			</plugins>
 		</pluginManagement>
 		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>compile-ffm</id>
+						<phase>compile</phase>
+						<goals>
+							<goal>compile</goal>
+						</goals>
+						<configuration>
+							<release>${ffm.release}</release>
+							<compileSourceRoots>
+								<compileSourceRoot>${project.basedir}/src/main/java25</compileSourceRoot>
+							</compileSourceRoots>
+							<multiReleaseOutput>true</multiReleaseOutput>
+						</configuration>
+					</execution>
+					<execution>
+						<id>test-compile-ffm</id>
+						<phase>test-compile</phase>
+						<goals>
+							<goal>testCompile</goal>
+						</goals>
+						<configuration>
+							<testRelease>${ffm.release}</testRelease>
+							<release>${ffm.release}</release>
+							<compileSourceRoots>
+								<compileSourceRoot>${project.basedir}/src/test/java25</compileSourceRoot>
+							</compileSourceRoots>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-assembly-plugin</artifactId>
@@ -239,6 +275,7 @@
 							<mainClass>com.melloware.jintellitype.Main</mainClass>
 						</manifest>
 						<manifestEntries>
+							<Multi-Release>true</Multi-Release>
 							<URL>${project.url}</URL>
 							<Extension-Name>${project.artifactId}</Extension-Name>
 							<Specification-Vendor>${project.organization.name}</Specification-Vendor>
@@ -273,15 +310,30 @@
 				<version>3.7.0</version>
 				<executions>
 					<execution>
+						<id>ffm</id>
 						<goals>
 							<goal>integration-test</goal>
 							<goal>verify</goal>
 						</goals>
 					</execution>
+					<execution>
+						<!-- same tests against the JNI classes that older JVMs use -->
+						<id>jni</id>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+						<configuration>
+							<argLine>--enable-native-access=ALL-UNNAMED -Djdk.util.jar.enableMultiRelease=false</argLine>
+							<reportsDirectory>${project.build.directory}/failsafe-reports-jni</reportsDirectory>
+							<summaryFile>${project.build.directory}/failsafe-reports-jni/failsafe-summary.xml</summaryFile>
+						</configuration>
+					</execution>
 				</executions>
 				<configuration>
 					<!-- avoid loading the dll into the main maven process: -->
 					<forkCount>1</forkCount>
+					<argLine>--enable-native-access=ALL-UNNAMED</argLine>
 				</configuration>
 			</plugin>
 			<plugin>
