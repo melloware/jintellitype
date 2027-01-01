@@ -36,7 +36,7 @@ public:
 	JIntellitypeHandler( JNIEnv *env, jobject object );
 
 	void initialize( JNIEnv *env, HINSTANCE instance );
-	void regHotKey( jint identifier, jint modifier, jint keycode  );
+	DWORD regHotKey( jint identifier, jint modifier, jint keycode  );
 	void unregHotKey( jint identifier );
 	void intellitype( jint commandId );
 	void terminate();
@@ -78,6 +78,8 @@ typedef struct {
 	jint modifier; 
 	jint keycode;
 	jint command; 
+	HANDLE done;   // signalled once a hotkey registration was attempted
+	DWORD error;   // result of a hotkey registration
 } JIntellitypeHandlerCallback;
 
 

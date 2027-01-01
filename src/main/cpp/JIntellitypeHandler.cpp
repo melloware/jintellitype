@@ -24,7 +24,6 @@
 #include "JIntellitypeHandler.h"
 #include "JIntellitypeThread.h"
 #include <stdlib.h>
-#include <iostream>
 
 
 UINT WM_SHELLHOOK = 0;
@@ -162,15 +161,36 @@ void JIntellitypeHandler::doInitialize()
  * identifier - unique identifier assigned to this key comination
  * modifier - ALT, SHIFT, CTRL, WIN or combination of
  * keycode- Ascii keycode, 65 for A, 66 for B etc
+ *
+ * Hotkeys must be registered by the thread that owns the window, so this waits
+ * for that thread and returns ERROR_SUCCESS or the Windows error code.
  */
-void JIntellitypeHandler::regHotKey( jint identifier, jint modifier, jint keycode )
+DWORD JIntellitypeHandler::regHotKey( jint identifier, jint modifier, jint keycode )
 {
-	JIntellitypeHandlerCallback *callback = (JIntellitypeHandlerCallback*) malloc(sizeof(JIntellitypeHandlerCallback));
-	callback->identifier = identifier;
-	callback->modifier = modifier;
-	callback->keycode = keycode;
-	callback->handler = this;
-	PostThreadMessage( g_JIntellitypeThread, WM_JINTELLITYPE, REGISTER_HOTKEY_CODE, (LPARAM) callback );
+	JIntellitypeHandlerCallback callback;
+	ZeroMemory( &callback, sizeof(callback) );
+	callback.identifier = identifier;
+	callback.modifier = modifier;
+	callback.keycode = keycode;
+	callback.handler = this;
+	callback.done = CreateEvent( NULL, TRUE, FALSE, NULL );
+	if( !callback.done )
+		return GetLastError();
+
+	DWORD error;
+	if( !PostThreadMessage( g_JIntellitypeThread, WM_JINTELLITYPE, REGISTER_HOTKEY_CODE, (LPARAM) &callback ) )
+	{
+		error = GetLastError();
+	}
+	else
+	{
+		// Also wait on the thread itself, in case it exits before it gets to our message
+		HANDLE handles[] = { callback.done, g_JIntellitypeThread.m_handle };
+		DWORD result = WaitForMultipleObjects( 2, handles, FALSE, INFINITE );
+		error = result == WAIT_OBJECT_0 ? callback.error : ERROR_INVALID_THREAD_ID;
+	}
+	CloseHandle( callback.done );
+	return error;
 }
 
 /*
@@ -179,8 +199,13 @@ void JIntellitypeHandler::regHotKey( jint identifier, jint modifier, jint keycod
 void JIntellitypeHandler::doRegHotKey(LPARAM callback_)
 {
 	JIntellitypeHandlerCallback *callback = (JIntellitypeHandlerCallback*) callback_;
-	RegisterHotKey(m_window, callback->identifier, callback->modifier, callback->keycode);
-	free(callback);
+	if( RegisterHotKey(m_window, callback->identifier, callback->modifier, callback->keycode) )
+		callback->error = ERROR_SUCCESS;
+	else
+		callback->error = GetLastError();
+
+	// The waiting caller owns the callback, so don't touch it after this
+	SetEvent(callback->done);
 }
 
 /*

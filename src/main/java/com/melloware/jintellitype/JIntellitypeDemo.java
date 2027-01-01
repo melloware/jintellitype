@@ -22,12 +22,12 @@
 package com.melloware.jintellitype;
 
 import java.awt.BorderLayout;
-import java.awt.Event;
 import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
 import java.io.File;
 
 import javax.swing.JButton;
@@ -200,28 +200,40 @@ public class JIntellitypeDemo extends JFrame implements HotkeyListener, Intellit
 	 * @param aEvent the ActionEvent fired.
 	 */
 	private void btnRegisterHotKey_actionPerformed(ActionEvent aEvent) {
+		// clear the text area
+		textArea.setText("");
+
 		// assign the WINDOWS+A key to the unique id 88 for identification
-		JIntellitype.getInstance().registerHotKey(WINDOWS_A, JIntellitype.MOD_WIN, 'A');
-		JIntellitype.getInstance().registerHotKey(ALT_SHIFT_B, JIntellitype.MOD_ALT + JIntellitype.MOD_SHIFT, 'B');
-		JIntellitype.getInstance().registerSwingHotKey(CTRL_SHIFT_C, Event.CTRL_MASK + Event.SHIFT_MASK, 'C');
+		register("WINDOWS+A", WINDOWS_A, () -> JIntellitype.getInstance().registerHotKey(WINDOWS_A, JIntellitype.MOD_WIN, 'A'));
+		register("ALT+SHIFT+B", ALT_SHIFT_B, () -> JIntellitype.getInstance().registerHotKey(ALT_SHIFT_B, JIntellitype.MOD_ALT + JIntellitype.MOD_SHIFT, 'B'));
+		register("CTRL+SHIFT+C", CTRL_SHIFT_C, () -> JIntellitype.getInstance().registerSwingHotKey(CTRL_SHIFT_C, InputEvent.CTRL_DOWN_MASK + InputEvent.SHIFT_DOWN_MASK, 'C'));
 
 		// use a 0 for the modifier if you just want a single keystroke to be a
 		// hotkey
-		JIntellitype.getInstance().registerHotKey(PRINT_SCREEN, 0, 44);
-		JIntellitype.getInstance().registerHotKey(F11, "F11");
-		JIntellitype.getInstance().registerHotKey(F12, JIntellitype.MOD_ALT, 123);
-		JIntellitype.getInstance().registerHotKey(SEMICOLON, 0, 186);
-		JIntellitype.getInstance().registerHotKey(TICK, 0, 192);
-		// clear the text area
-		textArea.setText("");
-		output("RegisterHotKey WINDOWS+A was assigned uniqueID 88");
-		output("RegisterHotKey ALT+SHIFT+B was assigned uniqueID 89");
-		output("RegisterHotKey CTRL+SHIFT+C was assigned uniqueID 90");
-		output("RegisterHotKey PRINT_SCREEN was assigned uniqueID 91");
-		output("RegisterHotKey F9 was assigned uniqueID 92");
-		output("RegisterHotKey F12 was assigned uniqueID 93");
-		output("RegisterHotKey SEMICOLON was assigned uniqueID 94");
+		register("PRINT_SCREEN", PRINT_SCREEN, () -> JIntellitype.getInstance().registerHotKey(PRINT_SCREEN, 0, 44));
+		register("F11", F11, () -> JIntellitype.getInstance().registerHotKey(F11, "F11"));
+		register("ALT+F12", F12, () -> JIntellitype.getInstance().registerHotKey(F12, JIntellitype.MOD_ALT, 123));
+		register("SEMICOLON", SEMICOLON, () -> JIntellitype.getInstance().registerHotKey(SEMICOLON, 0, 186));
+		register("TICK", TICK, () -> JIntellitype.getInstance().registerHotKey(TICK, 0, 192));
 		output("Press WINDOWS+A or ALT+SHIFT+B or CTRL+SHIFT+C in another application and you will see the debug output in the textarea.");
+	}
+
+	/**
+	 * Registers one hotkey and reports whether Windows accepted it. It is refused
+	 * if, for example, another application already uses the combination.
+	 * <p>
+	 * 
+	 * @param name the name of the key combination
+	 * @param identifier the unique identifier of the hotkey
+	 * @param registration the call that registers the hotkey
+	 */
+	private void register(String name, int identifier, Runnable registration) {
+		try {
+			registration.run();
+			output("RegisterHotKey " + name + " was assigned uniqueID " + identifier);
+		} catch (JIntellitypeException ex) {
+			output("RegisterHotKey " + name + " failed: " + ex.getMessage());
+		}
 	}
 
 	/**
@@ -238,13 +250,15 @@ public class JIntellitypeDemo extends JFrame implements HotkeyListener, Intellit
 		JIntellitype.getInstance().unregisterHotKey(F11);
 		JIntellitype.getInstance().unregisterHotKey(F12);
 		JIntellitype.getInstance().unregisterHotKey(SEMICOLON);
+		JIntellitype.getInstance().unregisterHotKey(TICK);
 		output("UnregisterHotKey WINDOWS+A");
 		output("UnregisterHotKey ALT+SHIFT+B");
 		output("UnregisterHotKey CTRL+SHIFT+C");
 		output("UnregisterHotKey PRINT_SCREEN");
-		output("UnregisterHotKey F9");
-		output("UnregisterHotKey F12");
+		output("UnregisterHotKey F11");
+		output("UnregisterHotKey ALT+F12");
 		output("UnregisterHotKey SEMICOLON");
+		output("UnregisterHotKey TICK");
 		output("Press WINDOWS+A or ALT+SHIFT+B in another application and you will NOT see the debug output in the textarea.");
 	}
 
