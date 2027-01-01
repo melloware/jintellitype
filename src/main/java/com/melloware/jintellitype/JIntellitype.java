@@ -100,7 +100,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     * @see #registerHotKey(int, String)
     * @see #getKey2KeycodeMapping()
     */
-   private final HashMap<String, Integer> keycodeMap;
+   private static final HashMap<String, Integer> KEYCODE_MAP = getKey2KeycodeMapping();
 
    /**
     * Private Constructor to prevent instantiation. Initialize the library for
@@ -108,7 +108,6 @@ public final class JIntellitype implements JIntellitypeConstants {
     */
    private JIntellitype() {
       initializeLibrary();
-      this.keycodeMap = getKey2KeycodeMapping();
    }
 
    private static void loadLibrary() {
@@ -249,7 +248,9 @@ public final class JIntellitype implements JIntellitypeConstants {
     * @param identifier a unique identifier for this key combination
     * @param modifier MOD_SHIFT, MOD_ALT, MOD_CONTROL, MOD_WIN from
     *           JIntellitypeConstants, or 0 if no modifier needed
-    * @param keycode the key to respond to in Ascii integer, 65 for A
+    * @param keycode the Windows virtual-key code to respond to. This matches
+    *           the character for 'A'-'Z' (uppercase) and '0'-'9' only. For
+    *           punctuation use {@link #registerHotKey(int, String)}.
     */
    public void registerHotKey(int identifier, int modifier, int keycode) {
       try {
@@ -273,7 +274,9 @@ public final class JIntellitype implements JIntellitypeConstants {
     * @param identifier a unique identifier for this key combination
     * @param modifier InputEvent.SHIFT_MASK, InputEvent.ALT_MASK,
     *           InputEvent.CTRL_MASK, or 0 if no modifier needed
-    * @param keycode the key to respond to in Ascii integer, 65 for A
+    * @param keycode the Windows virtual-key code to respond to. This matches
+    *           the character for 'A'-'Z' (uppercase) and '0'-'9' only. For
+    *           punctuation use {@link #registerHotKey(int, String)}.
     */
    public void registerSwingHotKey(int identifier, int modifier, int keycode) {
       try {
@@ -292,7 +295,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     * <p>
     * @param identifier a unique identifier for this key combination
     * @param modifierAndKeyCode String with modifiers separated by + and keycode
-    *           (e.g. CTRL+SHIFT+A)
+    *           (e.g. CTRL+SHIFT+A or CTRL+ALT+-). Use PLUS for the + key.
     * @see #registerHotKey(int, int, int)
     * @see #registerSwingHotKey(int, int, int)
     */
@@ -310,8 +313,11 @@ public final class JIntellitype implements JIntellitypeConstants {
                mask += JIntellitype.MOD_SHIFT;
            } else if ("WIN".equalsIgnoreCase(s)) {
                mask += JIntellitype.MOD_WIN;
-           } else if (keycodeMap.containsKey(s.toLowerCase())) {
-               keycode = keycodeMap.get(s.toLowerCase());
+           } else {
+               Integer mapped = keycodeOf(s);
+               if (mapped != null) {
+                   keycode = mapped;
+               }
            }
        }
       registerHotKey(identifier, mask, keycode);
@@ -426,12 +432,22 @@ public final class JIntellitype implements JIntellitypeConstants {
    }
 
    /**
+    * Looks up the Windows virtual-key code for a key name or symbol.
+    * <p>
+    * @param key the key name or symbol, case insensitive (e.g. "A", "MINUS", "-")
+    * @return the virtual-key code, or null if the key is unknown
+    */
+   static Integer keycodeOf(String key) {
+      return KEYCODE_MAP.get(key.toLowerCase(Locale.ROOT));
+   }
+
+   /**
     * Puts all constants from {@link java.awt.event.KeyEvent} in a keycodeMap.
     * The key is the lower case form of it.
     * @return Map containing key->keycode mapping DOCU Now enables the user to
     *         use all keys specified here instead of just [A-Z],[0-9] as before
     */
-   private HashMap<String, Integer> getKey2KeycodeMapping() {
+   private static HashMap<String, Integer> getKey2KeycodeMapping() {
       HashMap<String, Integer> map = new HashMap<>();
 
       map.put("first", KeyEvent.KEY_FIRST);
@@ -457,8 +473,8 @@ public final class JIntellitype implements JIntellitypeConstants {
       map.put("right", KeyEvent.VK_RIGHT);
       map.put("down", KeyEvent.VK_DOWN);
       map.put("comma", 188);
-      map.put("minus", 109);
-      map.put("period", 110);
+      map.put("minus", 189);
+      map.put("period", 190);
       map.put("slash", 191);
       map.put("accent `", 192);
       map.put("0", KeyEvent.VK_0);
@@ -587,7 +603,7 @@ public final class JIntellitype implements JIntellitypeConstants {
       map.put("inverted_exclamation_mark", KeyEvent.VK_INVERTED_EXCLAMATION_MARK);
       map.put("left_parenthesis", KeyEvent.VK_LEFT_PARENTHESIS);
       map.put("number_sign", KeyEvent.VK_NUMBER_SIGN);
-      map.put("plus", KeyEvent.VK_PLUS);
+      map.put("plus", 187);
       map.put("right_parenthesis", KeyEvent.VK_RIGHT_PARENTHESIS);
       map.put("underscore", KeyEvent.VK_UNDERSCORE);
       map.put("context_menu", KeyEvent.VK_CONTEXT_MENU);
@@ -623,6 +639,19 @@ public final class JIntellitype implements JIntellitypeConstants {
       map.put("compose", KeyEvent.VK_COMPOSE);
       map.put("alt_graph", KeyEvent.VK_ALT_GRAPH);
       map.put("begin", KeyEvent.VK_BEGIN);
+
+      // literal punctuation, as Windows virtual-key codes (US keyboard layout)
+      map.put(";", 186);
+      map.put("=", 187);
+      map.put(",", 188);
+      map.put("-", 189);
+      map.put(".", 190);
+      map.put("/", 191);
+      map.put("`", 192);
+      map.put("[", 219);
+      map.put("\\", 220);
+      map.put("]", 221);
+      map.put("'", 222);
 
       return map;
    }

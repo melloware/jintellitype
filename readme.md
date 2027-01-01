@@ -91,6 +91,16 @@ Runtime.getRuntime().addShutdownHook(new Thread(() -> {
 - `JIntellitype.MOD_SHIFT` - Shift key
 - `JIntellitype.MOD_WIN` - Windows key
 
+### Punctuation Keys
+
+The `int` keycode is a Windows virtual-key code, which only matches the character for `'A'`-`'Z'` (uppercase) and `'0'`-`'9'`. For punctuation, use the `String` version:
+
+```java
+JIntellitype.getInstance().registerHotKey(3, "CTRL+ALT+-");
+JIntellitype.getInstance().registerHotKey(4, "CTRL+ALT+,");
+JIntellitype.getInstance().registerHotKey(5, "CTRL+ALT+PLUS");  // the + key must be spelled out
+```
+
 ### Supported Media Commands
 
 - `APPCOMMAND_MEDIA_PLAY_PAUSE` - Play/Pause
