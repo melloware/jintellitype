@@ -23,9 +23,6 @@ package com.melloware.jintellitype;
 
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.io.*;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -40,11 +37,9 @@ import javax.swing.SwingUtilities;
  * responding to key events. Intellitype are commands that are using for Play,
  * Stop, Next on Media keyboards or some laptops that have those special keys.
  * <p>
- * JIntellitype class that is used to call Windows API calls using the
- * JIntellitype.dll.
- * <p>
- * This file comes with native code in JINTELLITYPE.DLL The DLL should go in
- * C:/WINDOWS/SYSTEM or in your current directory
+ * JIntellitype class that is used to call Windows API calls. On Java 25 and
+ * higher it calls them directly with the Foreign Function and Memory API. Older
+ * versions use the JIntellitype.dll that is packaged in the JAR.
  * <p>
  * <p>
  * Copyright (c) 1999-2025 Melloware, Inc. <a href="http://www.melloware.com">Melloware</a>
@@ -53,10 +48,7 @@ import javax.swing.SwingUtilities;
 public final class JIntellitype implements JIntellitypeConstants {
 
     // for unit-testing only:
-    static boolean isDllLoaded = false;
-    static {
-        loadLibrary();
-    }
+    static final boolean isDllLoaded = NativeBridge.load();
     
    /**
     * Static variable to hold singleton.
@@ -73,11 +65,6 @@ public final class JIntellitype implements JIntellitypeConstants {
     */
    private static String libraryLocation = null;
    
-   /**
-    * Static variable to hold InputStream for the library
-    */
-   private static InputStream libraryInputStream = null;
-
    /**
     * Listeners collection for Hotkey events
     */
@@ -103,86 +90,16 @@ public final class JIntellitype implements JIntellitypeConstants {
    private static final HashMap<String, Integer> KEYCODE_MAP = getKey2KeycodeMapping();
 
    /**
+    * Calls Windows, through JNI or FFM depending on the Java version
+    */
+   private final NativeBridge bridge = new NativeBridge(this);
+
+   /**
     * Private Constructor to prevent instantiation. Initialize the library for
     * calling.
     */
    private JIntellitype() {
-      initializeLibrary();
-   }
-
-   private static void loadLibrary() {
-       
-       if (!isJIntellitypeSupported()) {
-           return;
-       }
-       
-       boolean is64bit = System.getProperty("os.arch", "unknown").contains("64");
-       String libraryName = is64bit ? "JIntellitype64.dll" : "JIntellitype.dll";
-       File configDir = Paths.get(System.getProperty("user.home", ""), "AppData", "Local").toFile();
-       if (!configDir.exists()) {
-           configDir = new File(System.getProperty("java.io.tmpdir", System.getProperty("user.dir", "")));
-       }
-       
-       File extractedLibrary = Paths.get(configDir.getAbsolutePath(), "jintellitype", Main.getProjectVersion(),
-           libraryName)
-           .toFile();
-       
-       try {
-           System.load(extractedLibrary.getAbsolutePath());
-       } catch (Throwable throwable) {
-           try {
-               fromJarToFs("com/melloware/jintellitype/windows/" + libraryName, extractedLibrary.getAbsolutePath());
-               System.load(extractedLibrary.getAbsolutePath());
-           } catch (Throwable exAllFailed) {
-               String message = String.format("Could not load JIntellitype.dll from local file system (%s) or from inside JAR.", extractedLibrary.getAbsolutePath());
-               throw new JIntellitypeException(message, exAllFailed);
-           }
-       }
-       
-       isDllLoaded = true;
-   }
-
-   /**
-    * Pulls a file out of the JAR and puts it on the File Path.
-    * <p>
-    * @param jarPath the path to the JAR
-    * @param filePath the file path to extract to
-    * @throws IOException if any IO error occurs
-    */
-   private static void fromJarToFs(String jarPath, String filePath) throws IOException {
-      InputStream is = libraryInputStream;
-      OutputStream os = null;
-      try {
-         File file = new File(filePath);
-         if (file.exists() && !file.delete()) {
-            throw new IOException("Could not delete file: " + filePath);
-         }
-         if (!file.getParentFile().exists() && !file.getParentFile().mkdirs()) {
-            throw new IOException("Could not create dirs for file: " + filePath);
-         }
-
-         ClassLoader loader = Thread.currentThread().getContextClassLoader();
-         if (loader == null)
-            loader = ClassLoader.getSystemClassLoader();
-         is = loader.getResourceAsStream(jarPath);
-         if (is == null)
-            throw new IOException("Could not find dll resource in JAR");
-         os = Files.newOutputStream(Paths.get(filePath));
-         byte[] buffer = new byte[8192];
-         int bytesRead;
-         while ((bytesRead = is.read(buffer)) != -1) {
-            os.write(buffer, 0, bytesRead);
-         }
-      } catch (Exception ex) {
-         throw new IOException("FromJarToFileSystem could not load DLL: " + jarPath, ex);
-      } finally {
-         if (is != null) {
-            is.close();
-         }
-         if (os != null) {
-            os.close();
-         }
-      }
+      bridge.initialize();
    }
 
    /**
@@ -232,7 +149,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     */
    public void cleanUp() {
       try {
-         terminate();
+         bridge.terminate();
       } catch (UnsatisfiedLinkError ex) {
          throw new JIntellitypeException(ERROR_MESSAGE, ex);
       } catch (RuntimeException ex) {
@@ -260,7 +177,7 @@ public final class JIntellitype implements JIntellitypeConstants {
          if (modifiers == 0) {
             modifiers = modifier;
          }
-         regHotKey(identifier, modifiers, keycode);
+         bridge.registerHotKey(identifier, modifiers, keycode);
       } catch (UnsatisfiedLinkError ex) {
          throw new JIntellitypeException(ERROR_MESSAGE, ex);
       } catch (JIntellitypeException ex) {
@@ -288,7 +205,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     */
    public void registerSwingHotKey(int identifier, int modifier, int keycode) {
       try {
-         regHotKey(identifier, swingHotKeyModifiers(modifier), keycode);
+         bridge.registerHotKey(identifier, swingHotKeyModifiers(modifier), keycode);
       } catch (UnsatisfiedLinkError ex) {
          throw new JIntellitypeException(ERROR_MESSAGE, ex);
       } catch (JIntellitypeException ex) {
@@ -357,7 +274,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     */
    public void unregisterHotKey(int identifier) {
       try {
-         unregHotKey(identifier);
+         bridge.unregisterHotKey(identifier);
       } catch (UnsatisfiedLinkError ex) {
          throw new JIntellitypeException(ERROR_MESSAGE, ex);
       } catch (RuntimeException ex) {
@@ -372,7 +289,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     * @return true if running, false if not running
     */
    public static boolean checkInstanceAlreadyRunning(String appTitle) {
-      return getInstance().isRunning(appTitle);
+      return getInstance().bridge.isRunning(appTitle);
    }
 
    /**
@@ -400,7 +317,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     * <p>
     * @param identifier the unique identifier received
     */
-   private void onHotKey(final int identifier) {
+   void onHotKey(final int identifier) {
       for (final HotkeyListener hotkeyListener : hotkeyListeners) {
          SwingUtilities.invokeLater(() -> hotkeyListener.onHotKey(identifier));
       }
@@ -411,7 +328,7 @@ public final class JIntellitype implements JIntellitypeConstants {
     * <p>
     * @param command the unique WM_APPCOMMAND received
     */
-   private void onIntellitype(final int command) {
+   void onIntellitype(final int command) {
       for (final IntellitypeListener intellitypeListener : intellitypeListeners) {
          SwingUtilities.invokeLater(() -> intellitypeListener.onIntellitype(command));
       }
@@ -590,18 +507,19 @@ public final class JIntellitype implements JIntellitypeConstants {
       map.put("f10", KeyEvent.VK_F10);
       map.put("f11", KeyEvent.VK_F11);
       map.put("f12", KeyEvent.VK_F12);
-      map.put("f13", KeyEvent.VK_F13);
-      map.put("f14", KeyEvent.VK_F14);
-      map.put("f15", KeyEvent.VK_F15);
-      map.put("f16", KeyEvent.VK_F16);
-      map.put("f17", KeyEvent.VK_F17);
-      map.put("f18", KeyEvent.VK_F18);
-      map.put("f19", KeyEvent.VK_F19);
-      map.put("f20", KeyEvent.VK_F20);
-      map.put("f21", KeyEvent.VK_F21);
-      map.put("f22", KeyEvent.VK_F22);
-      map.put("f23", KeyEvent.VK_F23);
-      map.put("f24", KeyEvent.VK_F24);
+      // Java uses other codes than Windows for F13 to F24
+      map.put("f13", 124);
+      map.put("f14", 125);
+      map.put("f15", 126);
+      map.put("f16", 127);
+      map.put("f17", 128);
+      map.put("f18", 129);
+      map.put("f19", 130);
+      map.put("f20", 131);
+      map.put("f21", 132);
+      map.put("f22", 133);
+      map.put("f23", 134);
+      map.put("f24", 135);
       map.put("printscreen", 44);
       map.put("insert", 45);
       map.put("help", 47);
@@ -697,13 +615,15 @@ public final class JIntellitype implements JIntellitypeConstants {
       return map;
    }
 
-   private synchronized native void initializeLibrary() throws UnsatisfiedLinkError;
+   // Implemented by the DLL, which expects them in this class. Only the JNI
+   // version of NativeBridge calls these.
+   synchronized native void initializeLibrary() throws UnsatisfiedLinkError;
 
-   private synchronized native void regHotKey(int identifier, int modifier, int keycode) throws UnsatisfiedLinkError;
+   synchronized native void regHotKey(int identifier, int modifier, int keycode) throws UnsatisfiedLinkError;
 
-   private synchronized native void terminate() throws UnsatisfiedLinkError;
+   synchronized native void terminate() throws UnsatisfiedLinkError;
 
-   private synchronized native void unregHotKey(int identifier) throws UnsatisfiedLinkError;
+   synchronized native void unregHotKey(int identifier) throws UnsatisfiedLinkError;
 
    /**
     * Checks if there's an instance with hidden window title = appName running
@@ -712,5 +632,5 @@ public final class JIntellitype implements JIntellitypeConstants {
     * <p>
     * @param appName = the title of the hidden window to search for
     */
-   private synchronized native boolean isRunning(String appName);
+   synchronized native boolean isRunning(String appName);
 }
