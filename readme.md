@@ -49,14 +49,14 @@ It has no runtime dependencies, and the native DLLs ship inside the JAR.
 <dependency>
     <groupId>com.melloware</groupId>
     <artifactId>jintellitype</artifactId>
-    <version>1.5.6</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 
 **Gradle**
 
 ```groovy
-implementation 'com.melloware:jintellitype:1.5.6'
+implementation 'com.melloware:jintellitype:1.6.0'
 ```
 
 See [Maven Central](https://central.sonatype.com/artifact/com.melloware/jintellitype) for the latest version.
@@ -132,7 +132,7 @@ To use a key without modifiers, pass `0` as the modifier, or just the key name a
 
 **Key codes.** The `int` key code is a [Windows virtual-key code](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes), which matches the Java character only for `'A'`-`'Z'` (uppercase) and `'0'`-`'9'`. For other keys, the string form is easier.
 
-**Punctuation** *(1.5.7 and later)*. Punctuation can be written literally in strings, using the US keyboard layout. Because `+` is the separator, that key must be spelled out:
+**Punctuation** *(1.6.0 and later)*. Punctuation can be written literally in strings, using the US keyboard layout. Because `+` is the separator, that key must be spelled out:
 
 ```java
 jintellitype.registerHotKey(4, "CTRL+ALT+-");
@@ -140,7 +140,7 @@ jintellitype.registerHotKey(5, "CTRL+ALT+,");
 jintellitype.registerHotKey(6, "CTRL+ALT+PLUS");
 ```
 
-**Handling failures** *(1.5.7 and later)*. Windows refuses a hotkey if the combination is already taken. Registration then throws a `JIntellitypeException`, so your application can tell the user or try another combination:
+**Handling failures** *(1.6.0 and later)*. Windows refuses a hotkey if the combination is already taken. Registration then throws a `JIntellitypeException`, so your application can tell the user or try another combination:
 
 ```java
 try {
@@ -201,7 +201,7 @@ Call `cleanUp()` once, when your application exits. It stops the native thread a
 
 ## Troubleshooting
 
-**My hotkey does nothing.** Another application or Windows may already own the combination. Since 1.5.7 this throws a `JIntellitypeException`; earlier versions fail silently. Try a different combination, and check the spelling of the key name.
+**My hotkey does nothing.** Another application or Windows may already own the combination. Since 1.6.0 this throws a `JIntellitypeException`; earlier versions fail silently. Try a different combination, and check the spelling of the key name.
 
 **Media keys aren't detected.** Keyboard software such as Microsoft IntelliType (`itype.exe`) can intercept these keys before JIntellitype sees them. Try closing it.
 
@@ -228,7 +228,7 @@ Maven packages the prebuilt DLLs in [`src/main/resources`](src/main/resources/co
 *For maintainers.* Releases run from GitHub Actions:
 
 1. Open the **Actions** tab, select the **Release** workflow and click **Run workflow**.
-2. Choose the `master` branch, then enter the version to release (e.g. `1.5.7`) and the next development version (e.g. `1.5.8-SNAPSHOT`).
+2. Choose the `master` branch, then enter the version to release (e.g. `1.6.1`) and the next development version (e.g. `1.6.2-SNAPSHOT`).
 
 The workflow sets the version, pushes a tag, publishes to Maven Central, creates the GitHub release and commits the next development version.
 
